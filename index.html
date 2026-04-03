@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>红山物语 - 文字版动物园模拟器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#1a1c2e;--panel:#232640;--card:#2a2d4f;--accent:#4ade80;--accent2:#22d3ee;--warn:#fbbf24;--danger:#f87171;--text:#e2e8f0;--dim:#94a3b8;--border:#3f4270;--gold:#fcd34d}
+body{font-family:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+#app{display:none;max-width:1200px;margin:0 auto;padding:12px}
+/* 开始界面 */
+#startScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px}
+#startScreen h1{font-size:2.8em;background:linear-gradient(135deg,#4ade80,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px;text-shadow:none}
+#startScreen .subtitle{color:var(--dim);font-size:1.1em;margin-bottom:32px}
+#startScreen .philosophy{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:24px;max-width:560px;margin-bottom:32px;text-align:left;line-height:1.8}
+#startScreen .philosophy h3{color:var(--accent);margin-bottom:12px;font-size:1.1em}
+#startScreen .philosophy p{color:var(--dim);font-size:.92em;margin-bottom:8px}
+.btn{padding:12px 32px;border:none;border-radius:12px;font-size:1em;cursor:pointer;transition:all .2s;font-weight:600}
+.btn-primary{background:linear-gradient(135deg,#4ade80,#22d3ee);color:#1a1c2e}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(74,222,128,.3)}
+.btn-sm{padding:6px 14px;font-size:.82em;border-radius:8px}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-warn{background:var(--warn);color:#1a1c2e}
+.btn-danger{background:rgba(248,113,113,.15);border:1px solid var(--danger);color:var(--danger)}
+.btn-danger:hover{background:var(--danger);color:#fff}
+.btn-accent2{background:rgba(34,211,238,.15);border:1px solid var(--accent2);color:var(--accent2)}
+.btn-accent2:hover{background:var(--accent2);color:#1a1c2e}
+/* 顶部状态栏 */
+.topbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px;background:var(--panel);border-radius:14px;margin-bottom:12px;border:1px solid var(--border)}
+.topbar .logo{font-weight:700;font-size:1.1em;color:var(--accent);margin-right:12px}
+.stat{display:flex;align-items:center;gap:4px;padding:4px 10px;background:var(--card);border-radius:8px;font-size:.85em}
+.stat .icon{font-size:1.1em}
+.stat .val{font-weight:600;color:var(--gold)}
+/* 主布局 */
+.main-layout{display:grid;grid-template-columns:260px 1fr 280px;gap:12px;min-height:calc(100vh - 120px)}
+@media(max-width:900px){.main-layout{grid-template-columns:1fr;}}
+/* 左侧-动物列表 */
+.sidebar{background:var(--panel);border-radius:14px;border:1px solid var(--border);padding:12px;overflow-y:auto;max-height:calc(100vh - 120px)}
+.sidebar h3{font-size:.95em;color:var(--accent);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.animal-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;transition:all .2s}
+.animal-card:hover,.animal-card.active{border-color:var(--accent);box-shadow:0 0 12px rgba(74,222,128,.1)}
+.animal-card .name{font-weight:600;font-size:.95em;display:flex;justify-content:space-between;align-items:center}
+.animal-card .species{font-size:.78em;color:var(--dim);margin:2px 0 6px}
+.animal-card .bars{display:flex;flex-direction:column;gap:3px}
+.bar-row{display:flex;align-items:center;gap:6px;font-size:.75em}
+.bar-row .label{width:32px;color:var(--dim);text-align:right;flex-shrink:0}
+.bar-track{flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;transition:width .5s}
+.bar-fill.hp{background:var(--accent)}
+.bar-fill.mood{background:var(--accent2)}
+.bar-fill.stress{background:var(--danger)}
+/* 中间-主面板 */
+.center{display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px}
+.panel h3{font-size:1em;color:var(--accent2);margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.action-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.action-btn{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;cursor:pointer;transition:all .2s}
+.action-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.action-btn .emoji{font-size:1.6em;display:block;margin-bottom:4px}
+.action-btn .aname{font-size:.85em;font-weight:600}
+.action-btn .adesc{font-size:.72em;color:var(--dim);margin-top:2px}
+.action-btn .cost{font-size:.72em;color:var(--warn);margin-top:4px}
+.action-btn.disabled{opacity:.4;pointer-events:none}
+/* 日志 */
+.log-box{background:var(--card);border-radius:10px;padding:12px;max-height:260px;overflow-y:auto;font-size:.85em;line-height:1.7}
+.log-box::-webkit-scrollbar{width:4px}
+.log-box::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.log-entry{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.03)}
+.log-entry .time{color:var(--dim);font-size:.8em;margin-right:6px}
+.log-entry.good{color:var(--accent)}
+.log-entry.warn{color:var(--warn)}
+.log-entry.bad{color:var(--danger)}
+.log-entry.info{color:var(--accent2)}
+/* 右侧面板 */
+.rightbar{display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:calc(100vh - 120px)}
+.detail-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px}
+.detail-card h4{font-size:.9em;color:var(--accent);margin-bottom:8px}
+.detail-row{display:flex;justify-content:space-between;align-items:center;font-size:.82em;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.detail-row .dl{color:var(--dim)}
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:.72em;font-weight:600}
+.badge-green{background:rgba(74,222,128,.15);color:var(--accent)}
+.badge-yellow{background:rgba(251,191,36,.15);color:var(--warn)}
+.badge-red{background:rgba(248,113,113,.15);color:var(--danger)}
+.badge-blue{background:rgba(34,211,238,.15);color:var(--accent2)}
+/* 事件弹窗 */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:28px;max-width:480px;width:90%;text-align:center}
+.modal h3{font-size:1.2em;margin-bottom:12px}
+.modal p{font-size:.9em;color:var(--dim);line-height:1.7;margin-bottom:20px}
+.modal .choices{display:flex;flex-direction:column;gap:8px}
+.modal .choice-btn{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;transition:all .2s;text-align:left}
+.modal .choice-btn:hover{border-color:var(--accent)}
+.modal .choice-btn .ctitle{font-weight:600;font-size:.9em}
+.modal .choice-btn .ceffect{font-size:.78em;color:var(--dim);margin-top:4px}
+/* 季节背景 */
+.season-spring .topbar{border-color:#86efac}
+.season-summer .topbar{border-color:#fbbf24}
+.season-autumn .topbar{border-color:#fb923c}
+.season-winter .topbar{border-color:#93c5fd}
+/* 动画 */
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .3s ease}
+</style>
+</head>
+<body>
+<!-- 开始界面 -->
+<div id="startScreen">
+  <h1>🌿 红山物语</h1>
+  <div class="subtitle">借鉴红山森林动物园理念的文字版动物园模拟器</div>
+  <div class="philosophy">
+    <h3>🎯 核心理念</h3>
+    <p>🏛️ 动物园不是娱乐场，而是动物世界设在人类城市的"大使馆"</p>
+    <p>❤️ 一切决策的唯一标准：动物需不需要</p>
+    <p>🌱 保护 · 教育 · 传播 · 行动</p>
+    <p>🚫 取消动物表演，取消游客投喂，尊重每一个生命</p>
+  </div>
+  <button class="btn btn-primary" onclick="startGame()" style="font-size:1.15em;padding:14px 48px">🦁 开始经营你的动物园</button>
+</div>
+
+<!-- 主界面 -->
+<div id="app">
+  <div class="topbar" id="topbar">
+    <span class="logo">🌿 红山物语</span>
+    <div class="stat"><span class="icon">📅</span><span id="dateDisplay" class="val"></span></div>
+    <div class="stat"><span class="icon">🌤️</span><span id="seasonDisplay" class="val"></span></div>
+    <div class="stat"><span class="icon">💰</span><span id="moneyDisplay" class="val"></span></div>
+    <div class="stat"><span class="icon">⭐</span><span id="reputationDisplay" class="val"></span></div>
+    <div class="stat"><span class="icon">👥</span><span id="visitorDisplay" class="val"></span></div>
+    <div class="stat"><span class="icon">🎓</span><span id="educationDisplay" class="val"></span></div>
+    <button class="btn btn-sm btn-outline" onclick="nextDay()" id="nextDayBtn">下一天 ▶</button>
+  </div>
+  <div class="main-layout">
+    <!-- 左侧：动物列表 -->
+    <div class="sidebar" id="animalList">
+      <h3>🦊 园区动物</h3>
+    </div>
+    <!-- 中间：操作面板 -->
+    <div class="center">
+      <div class="panel" id="actionPanel">
+        <h3>🛠️ 今日行动</h3>
+        <div class="action-grid" id="actionGrid"></div>
+      </div>
+      <div class="panel">
+        <h3>📜 园区日志</h3>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+    <!-- 右侧：详情 -->
+    <div class="rightbar" id="rightBar"></div>
+  </div>
+</div>
+
+<!-- 事件弹窗 -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalDesc"></p>
+    <div class="choices" id="modalChoices"></div>
+  </div>
+</div>
+
+<script>
+// ========== 游戏数据定义 ==========
+const SPECIES_DATA = {
+  '亚洲象': {emoji:'🐘',type:'哺乳类',origin:'亚洲热带',diet:'草食',social:'群居',space:5,
+    needs:{temp:[18,32],enrichTypes:['沙浴','水池','原木磨蹭'],idealDiet:['干草','水果','树枝','蔬菜']},
+    facts:'大象是高度社会化的动物，需要大量活动空间和丰富的环境刺激。红山动物园为大象配备了遮阳伞和沙浴区。'},
+  '金钱豹': {emoji:'🐆',type:'哺乳类',origin:'东亚',diet:'肉食',social:'独居',space:4,
+    needs:{temp:[5,30],enrichTypes:['攀爬架','串场通道','气味丰容'],idealDiet:['整鸡','牛肉','兔子','大白鼠']},
+    facts:'红山动物园通过调整食谱，从单纯牛肉增加到多种食物，让豹子的健康明显改善。豹子"桃子"最爱待在天猫通道上。'},
+  '红猩猩': {emoji:'🦧',type:'灵长类',origin:'东南亚雨林',diet:'杂食',social:'半群居',space:4,
+    needs:{temp:[20,30],enrichTypes:['益智取食器','攀爬绳网','草木筑巢材料'],idealDiet:['水果','蔬菜','坚果','榴莲']},
+    facts:'红山的非洲雨林馆耗时七年建成，占地7000㎡，配备空调、地暖与新风系统，为猩猩营造家一般的温馨环境。'},
+  '细尾獴': {emoji:'🦡',type:'哺乳类',origin:'非洲南部',diet:'杂食',social:'群居',space:2,
+    needs:{temp:[20,35],enrichTypes:['挖掘沙地','昆虫藏食','瞭望高台'],idealDiet:['昆虫','蛋类','小型爬虫']},
+    facts:'红山为细尾獴设计了玻璃金字塔展区，游客以低视角观察它们不受干扰的自然状态。獴群可以自己挖洞居住。'},
+  '丹顶鹤': {emoji:'🦩',type:'鸟类',origin:'东北亚',diet:'杂食',social:'配对',space:3,
+    needs:{temp:[0,28],enrichTypes:['浅水觅食区','植被隐蔽带','泥地探索'],idealDiet:['小鱼','谷物','水生植物','昆虫']},
+    facts:'红山曾为断嘴的丹顶鹤安装3D打印假喙，展现了对每一个生命的尊重与关怀。'},
+  '赤狐': {emoji:'🦊',type:'哺乳类',origin:'江苏本土',diet:'杂食',social:'独居',space:2,
+    needs:{temp:[-5,30],enrichTypes:['洞穴藏身','气味探索','落叶堆'],idealDiet:['小型啮齿类','浆果','昆虫','蛋类']},
+    facts:'红山本土物种保育区的明星。很多人不知道身边就生活着赤狐，动物园致力于让人们认识本土野生动物。'},
+  '獐': {emoji:'🦌',type:'哺乳类',origin:'长江中下游',diet:'草食',social:'独居',space:3,
+    needs:{temp:[0,30],enrichTypes:['灌丛隐蔽','水源','自然地形'],idealDiet:['草叶','芦苇','蔬菜','嫩枝']},
+    facts:'獐是中国本土珍稀物种，红山通过本土区展示，让市民了解这些"最熟悉的陌生动物"。'},
+  '狼': {emoji:'🐺',type:'哺乳类',origin:'北半球',diet:'肉食',social:'群居',space:4,
+    needs:{temp:[-10,28],enrichTypes:['挖洞区域','猎食模拟','嚎叫空间'],idealDiet:['整鸡','羊肉','牛骨','兔子']},
+    facts:'红山的狼群被允许自由打洞、埋伏捕食飞入场馆的野喜鹊，保持了难得的野性行为。'},
+};
+
+const ENRICHMENT_CATALOG = {
+  '环境丰容':{items:[
+    {name:'原生植被种植',cost:800,mood:8,stress:-5,desc:'模拟原生栖息地的植被环境'},
+    {name:'水池/沙浴区',cost:1200,mood:10,stress:-8,desc:'让动物享受水浴或沙浴的乐趣'},
+    {name:'洞穴与隐蔽所',cost:600,mood:7,stress:-10,desc:'提供"不被看见"的安全感'},
+    {name:'自然地形改造',cost:1500,mood:12,stress:-6,desc:'起伏山坡、倒木、溪流、洞穴'},
+  ]},
+  '食物丰容':{items:[
+    {name:'益智取食器',cost:400,mood:9,stress:-7,desc:'让动物动脑获取食物，模拟野外觅食'},
+    {name:'藏食训练',cost:200,mood:7,stress:-5,desc:'将食物藏在各处，激发探索本能'},
+    {name:'多样化食谱',cost:500,mood:8,stress:-3,desc:'根据野外食谱调整饮食结构'},
+    {name:'季节性食物',cost:350,mood:6,stress:-2,desc:'夏天的榴莲、秋天的坚果…'},
+  ]},
+  '行为丰容':{items:[
+    {name:'串场通道',cost:2000,mood:15,stress:-12,desc:'让动物自主选择去哪个活动场'},
+    {name:'气味丰容',cost:150,mood:6,stress:-4,desc:'用不同动物的气味引发探索行为'},
+    {name:'社群互动管理',cost:300,mood:8,stress:-6,desc:'科学管理群居动物的社交关系'},
+    {name:'攀爬/运动设施',cost:900,mood:11,stress:-8,desc:'满足攀爬、奔跑等运动需求'},
+  ]},
+};
+
+const RESCUE_ANIMALS = [
+  {species:'刺猬',emoji:'🦔',story:'路边发现的受伤刺猬，腿部有伤',difficulty:1,cost:300},
+  {species:'猫头鹰',emoji:'🦉',story:'翅膀骨折的领角鸮，从树上坠落',difficulty:2,cost:500},
+  {species:'穿山甲',emoji:'🐾',story:'从非法贸易中解救的穿山甲',difficulty:3,cost:1200},
+  {species:'豹猫',emoji:'🐱',story:'误入城区的幼年豹猫，母亲失踪',difficulty:2,cost:800},
+  {species:'白鹭',emoji:'🕊️',story:'缠绕渔线的白鹭，无法飞行',difficulty:1,cost:200},
+  {species:'蟒蛇',emoji:'🐍',story:'被遗弃的宠物蟒蛇，营养不良',difficulty:2,cost:400},
+  {species:'獾',emoji:'🦡',story:'被兽夹夹伤的狗獾，前肢受损',difficulty:2,cost:600},
+  {species:'隼',emoji:'🦅',story:'撞上建筑玻璃的游隼，脑震荡',difficulty:3,cost:900},
+];
+
+const RANDOM_EVENTS = [
+  {title:'🌧️ 连续暴雨',desc:'连日暴雨导致部分场馆积水，需要紧急排水和检修。',
+    choices:[
+      {text:'立即全面排水检修',effect:{money:-800,allStress:5},result:'花费不少但所有场馆安全无虞'},
+      {text:'只修受损严重的区域',effect:{money:-300,allStress:12},result:'省了钱，但有些动物被雨水困扰'}
+    ]},
+  {title:'📺 媒体来访',desc:'一家全国性媒体想来拍摄动物园纪录片，你如何接待？',
+    choices:[
+      {text:'以动物为本，限制拍摄区域',effect:{reputation:8,visitors:20,education:5},result:'真实呈现引发广泛好评，游客自然增长'},
+      {text:'全面开放，展示最佳面',effect:{reputation:3,visitors:40,allStress:10},result:'流量大涨但动物受到打扰'}
+    ]},
+  {title:'🎪 商演邀请',desc:'某商业集团出高价想租借动物做商业活动表演。',
+    choices:[
+      {text:'坚决拒绝，发声反对动物表演',effect:{money:0,reputation:15,education:10},result:'引发社会讨论，动物园理念广为传播'},
+      {text:'婉拒但不公开评论',effect:{money:0,reputation:3},result:'低调处理，没有风波也没有影响'}
+    ]},
+  {title:'🏫 研学团到访',desc:'200名小学生要来研学，如何安排路线？',
+    choices:[
+      {text:'小班制深度讲解，限制人数分批次',effect:{money:-200,education:15,reputation:5,allStress:3},result:'孩子们画出了感人的动物画作，成为园区珍藏'},
+      {text:'大团体快速参观',effect:{money:300,education:3,allStress:8},result:'走马观花，教育效果一般'}
+    ]},
+  {title:'🌡️ 极端高温',desc:'连续40℃高温，动物们热得不行！',
+    choices:[
+      {text:'紧急启动全馆降温+冰块丰容',effect:{money:-600,allMood:5,allStress:-8},result:'动物们吃冰块开心极了！'},
+      {text:'关闭部分室外展区让动物避暑',effect:{visitors:-30,allStress:-5},result:'游客少看了些动物但动物舒服多了'}
+    ]},
+  {title:'💝 爱心捐赠',desc:'一位企业家被你的理念打动，想要捐赠。',
+    choices:[
+      {text:'用于动物场馆改造',effect:{money:2000,allMood:3},result:'场馆条件改善，动物更舒适了'},
+      {text:'用于本土物种保育项目',effect:{money:1000,reputation:10,education:8},result:'保育项目获得突破，社会反响热烈'}
+    ]},
+  {title:'🦠 疫病预警',desc:'饲养员发现一只动物精神萎靡，食欲下降。',
+    choices:[
+      {text:'立即隔离检查，全园消毒',effect:{money:-1000,allStress:5},result:'虚惊一场，但防疫流程得到检验'},
+      {text:'先观察两天再决定',effect:{money:0},result:'幸好只是换季不适，但存在隐患',riskBad:{prob:0.3,effect:{allHealth:-10,reputation:-5},result:'病情恶化传染了其他动物！'}}
+    ]},
+  {title:'🎨 文创开发',desc:'团队设计了一批以园区动物为原型的文创产品。',
+    choices:[
+      {text:'精品路线，每款限量手作',effect:{money:800,reputation:8},result:'文创一售而空，成为收藏品'},
+      {text:'大众路线，平价走量',effect:{money:1500,reputation:3},result:'销量不错，品牌传播面更广'}
+    ]},
+  {title:'🔬 科研合作',desc:'南京大学动物行为学团队想入园做研究。',
+    choices:[
+      {text:'全力支持，提供便利',effect:{money:-300,education:12,reputation:8},result:'研究论文发表，动物园登上学术期刊'},
+      {text:'有限度合作，以不干扰动物为前提',effect:{education:6,reputation:5},result:'稳妥推进，积累了宝贵数据'}
+    ]},
+  {title:'🌿 零废弃计划',desc:'园区推进"零废弃动物园"建设，需要投入粪便肥料转化系统。',
+    choices:[
+      {text:'全额投资建设',effect:{money:-2500,reputation:15,education:10},result:'成为全国首个零废弃动物园！媒体争相报道'},
+      {text:'分期逐步推进',effect:{money:-800,reputation:5,education:3},result:'稳步推进，效果逐渐显现'}
+    ]},
+];
+
+// ========== 游戏状态 ==========
+let G = {
+  day: 1, season: '春', year: 1,
+  money: 10000, reputation: 30, visitors: 50, education: 10,
+  animals: [], rescueQueue: [], logs: [], actionsLeft: 3,
+  selectedAnimal: null, totalRescued: 0, totalReleased: 0,
+  enrichmentsDone: 0, eventsHandled: 0,
+};
+
+// ========== 工具函数 ==========
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+function rand(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function pick(arr){return arr[rand(0,arr.length-1)]}
+function getSeason(day){const d=(day-1)%120;if(d<30)return'春';if(d<60)return'夏';if(d<90)return'秋';return'冬'}
+function getSeasonTemp(s){return{春:[10,22],夏:[25,38],秋:[8,20],冬:[-5,10]}[s]}
+function getYear(day){return Math.floor((day-1)/120)+1}
+
+function addLog(msg,type='info'){
+  G.logs.unshift({msg,type,day:G.day});
+  renderLog();
+}
+
+// ========== 初始化动物 ==========
+function createAnimal(speciesName,isRescue=false,rescueInfo=null){
+  const sp = SPECIES_DATA[speciesName];
+  if(!sp) return null;
+  const names = {
+    '亚洲象':['暖暖','大宝','云朵'],'金钱豹':['桃子','金豆','墨点'],
+    '红猩猩':['小黑','毛毛','椰子'],'细尾獴':['哨兵','豆丁','花生'],
+    '丹顶鹤':['仙仙','云鹤','朝阳'],'赤狐':['火火','橘子','秋风'],
+    '獐':['鹿鹿','青青','水草'],'狼':['苍牙','夜影','北风'],
+  };
+  const n = names[speciesName] ? pick(names[speciesName]) : speciesName;
+  return {
+    id: Date.now()+rand(1,9999), name:n, species:speciesName, emoji:sp.emoji,
+    health:isRescue?rand(30,50):rand(70,90), mood:isRescue?rand(20,40):rand(50,70),
+    stress:isRescue?rand(40,60):rand(10,30), hunger:rand(20,40),
+    enrichments:[], fedToday:false, enrichedToday:false, trainedToday:false,
+    isRescue, rescueInfo, canRelease:false, daysInCare:0,
+    personalityTraits: [pick(['好奇','慵懒','活泼','警觉','温顺','倔强'])],
+  };
+}
+
+function initAnimals(){
+  G.animals = [
+    createAnimal('金钱豹'), createAnimal('细尾獴'), createAnimal('赤狐'), createAnimal('丹顶鹤'),
+  ];
+  addLog('🌿 动物园开园！初始园区有4位居民','good');
+}
+
+// ========== 渲染函数 ==========
+function renderTopbar(){
+  document.getElementById('dateDisplay').textContent = `第${G.year}年 第${((G.day-1)%120)+1}天`;
+  document.getElementById('seasonDisplay').textContent = G.season + ({'春':'🌸','夏':'☀️','秋':'🍂','冬':'❄️'}[G.season]);
+  document.getElementById('moneyDisplay').textContent = '¥'+G.money.toLocaleString();
+  document.getElementById('reputationDisplay').textContent = G.reputation;
+  document.getElementById('visitorDisplay').textContent = G.visitors+'/天';
+  document.getElementById('educationDisplay').textContent = G.education;
+  document.getElementById('app').className = 'season-'+{春:'spring',夏:'summer',秋:'autumn',冬:'winter'}[G.season];
+}
+
+function renderAnimalList(){
+  const container = document.getElementById('animalList');
+  let html = '<h3>🦊 园区动物 ('+G.animals.length+')</h3>';
+  G.animals.forEach(a=>{
+    const sp = SPECIES_DATA[a.species]||{};
+    const active = G.selectedAnimal && G.selectedAnimal.id===a.id ? 'active':'';
+    const stressColor = a.stress>60?'var(--danger)':a.stress>30?'var(--warn)':'var(--accent)';
+    html += `<div class="animal-card ${active}" onclick="selectAnimal(${a.id})">
+      <div class="name"><span>${a.emoji} ${a.name}</span>${a.isRescue?'<span class="badge badge-blue">救护</span>':''}</div>
+      <div class="species">${a.species} · ${sp.type||''} · ${a.personalityTraits.join(' ')}</div>
+      <div class="bars">
+        <div class="bar-row"><span class="label">健康</span><div class="bar-track"><div class="bar-fill hp" style="width:${a.health}%"></div></div><span style="width:28px;text-align:right;font-size:.75em">${a.health}</span></div>
+        <div class="bar-row"><span class="label">心情</span><div class="bar-track"><div class="bar-fill mood" style="width:${a.mood}%"></div></div><span style="width:28px;text-align:right;font-size:.75em">${a.mood}</span></div>
+        <div class="bar-row"><span class="label">压力</span><div class="bar-track"><div class="bar-fill stress" style="width:${a.stress}%;background:${stressColor}"></div></div><span style="width:28px;text-align:right;font-size:.75em">${a.stress}</span></div>
+      </div>
+    </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function renderActions(){
+  const grid = document.getElementById('actionGrid');
+  const noSel = !G.selectedAnimal;
+  const noAct = G.actionsLeft<=0;
+  const actions = [
+    {emoji:'🍖',name:'喂食',desc:'提供科学配比饲料',cost:'¥100',action:'feed',disabled:noSel||noAct||(G.selectedAnimal&&G.selectedAnimal.fedToday)},
+    {emoji:'🧩',name:'丰容',desc:'丰富生活环境',cost:'查看目录',action:'enrichMenu',disabled:noSel||noAct},
+    {emoji:'🏥',name:'体检',desc:'健康检查与护理',cost:'¥200',action:'checkup',disabled:noSel||noAct},
+    {emoji:'🎓',name:'行为训练',desc:'正向强化训练',cost:'¥150',action:'train',disabled:noSel||noAct||(G.selectedAnimal&&G.selectedAnimal.trainedToday)},
+    {emoji:'🚑',name:'野生救护',desc:'接收伤病野生动物',cost:'视情况',action:'rescue',disabled:noAct},
+    {emoji:'🏡',name:'野化放归',desc:'评估并放归救护动物',cost:'¥500',action:'release',disabled:noSel||noAct||!(G.selectedAnimal&&G.selectedAnimal.isRescue)},
+    {emoji:'🏗️',name:'场馆升级',desc:'改造动物生活空间',cost:'¥2000',action:'upgrade',disabled:noSel||noAct||G.money<2000},
+    {emoji:'🛒',name:'引进动物',desc:'从其他动物园引进',cost:'¥3000',action:'acquire',disabled:noAct||G.money<3000},
+    {emoji:'📢',name:'科普教育',desc:'举办公众教育活动',cost:'¥500',action:'educate',disabled:noAct||G.money<500},
+    {emoji:'🤝',name:'科研合作',desc:'与高校开展科研',cost:'¥800',action:'research',disabled:noAct||G.money<800},
+  ];
+  grid.innerHTML = actions.map(a=>`<div class="action-btn ${a.disabled?'disabled':''}" onclick="${a.disabled?'':a.action+'()'}">
+    <span class="emoji">${a.emoji}</span><div class="aname">${a.name}</div><div class="adesc">${a.desc}</div><div class="cost">${a.cost}</div>
+  </div>`).join('');
+  document.getElementById('actionPanel').querySelector('h3').innerHTML = `🛠️ 今日行动 <span style="font-size:.8em;color:var(--warn)">(剩余${G.actionsLeft}次)</span>`;
+}
+
+function renderRightBar(){
+  const rb = document.getElementById('rightBar');
+  let html = '';
+  if(G.selectedAnimal){
+    const a = G.selectedAnimal;
+    const sp = SPECIES_DATA[a.species]||{};
+    const welfareScore = Math.round((a.health+a.mood+(100-a.stress))/3);
+    const wBadge = welfareScore>=70?'badge-green':welfareScore>=40?'badge-yellow':'badge-red';
+    html += `<div class="detail-card fade-in">
+      <h4>${a.emoji} ${a.name}的档案</h4>
+      <div class="detail-row"><span class="dl">物种</span><span>${a.species}</span></div>
+      <div class="detail-row"><span class="dl">类型</span><span>${sp.type}</span></div>
+      <div class="detail-row"><span class="dl">食性</span><span>${sp.diet}</span></div>
+      <div class="detail-row"><span class="dl">社交</span><span>${sp.social}</span></div>
+      <div class="detail-row"><span class="dl">性格</span><span>${a.personalityTraits.join('、')}</span></div>
+      <div class="detail-row"><span class="dl">福利评分</span><span class="badge ${wBadge}">${welfareScore}</span></div>
+      ${a.isRescue?`<div class="detail-row"><span class="dl">救护天数</span><span>${a.daysInCare}天</span></div>
+      <div class="detail-row"><span class="dl">可放归</span><span class="badge ${a.canRelease?'badge-green':'badge-yellow'}">${a.canRelease?'✅ 已达标':'❌ 未就绪'}</span></div>`:''}
+      <div class="detail-row"><span class="dl">已有丰容</span><span>${a.enrichments.length?a.enrichments.join('、'):'暂无'}</span></div>
+    </div>`;
+    html += `<div class="detail-card"><h4>📖 物种知识</h4><p style="font-size:.82em;color:var(--dim);line-height:1.7">${sp.facts||''}</p></div>`;
+  }
+  // 园区总览
+  const avgWelfare = G.animals.length?Math.round(G.animals.reduce((s,a)=>s+(a.health+a.mood+(100-a.stress))/3,0)/G.animals.length):0;
+  html += `<div class="detail-card">
+    <h4>📊 园区总览</h4>
+    <div class="detail-row"><span class="dl">动物总数</span><span>${G.animals.length}</span></div>
+    <div class="detail-row"><span class="dl">平均福利</span><span class="badge ${avgWelfare>=70?'badge-green':avgWelfare>=40?'badge-yellow':'badge-red'}">${avgWelfare}</span></div>
+    <div class="detail-row"><span class="dl">累计救护</span><span>${G.totalRescued}</span></div>
+    <div class="detail-row"><span class="dl">成功放归</span><span>${G.totalReleased}</span></div>
+    <div class="detail-row"><span class="dl">丰容项目</span><span>${G.enrichmentsDone}</span></div>
+    <div class="detail-row"><span class="dl">运营天数</span><span>${G.day}天</span></div>
+  </div>`;
+  rb.innerHTML = html;
+}
+
+function renderLog(){
+  const box = document.getElementById('logBox');
+  box.innerHTML = G.logs.slice(0,50).map(l=>`<div class="log-entry ${l.type}"><span class="time">[第${l.day}天]</span>${l.msg}</div>`).join('');
+}
+
+function renderAll(){renderTopbar();renderAnimalList();renderActions();renderRightBar();}
+
+// ========== 动物操作 ==========
+function selectAnimal(id){
+  G.selectedAnimal = G.animals.find(a=>a.id===id)||null;
+  renderAll();
+}
+
+function feed(){
+  if(!G.selectedAnimal||G.actionsLeft<=0)return;
+  const a = G.selectedAnimal;
+  if(a.fedToday){addLog(`${a.name}今天已经吃过了`,'warn');return;}
+  const sp = SPECIES_DATA[a.species];
+  const food = sp?pick(sp.needs.idealDiet):'通用饲料';
+  G.money -= 100; a.fedToday = true; a.hunger = clamp(a.hunger-40,0,100);
+  a.health = clamp(a.health+rand(3,6),0,100); a.mood = clamp(a.mood+rand(3,8),0,100);
+  G.actionsLeft--;
+  addLog(`🍖 给${a.name}投喂了${food}，它吃得很开心！`,'good');
+  renderAll();
+}
+
+function checkup(){
+  if(!G.selectedAnimal||G.actionsLeft<=0)return;
+  const a = G.selectedAnimal;
+  G.money -= 200; G.actionsLeft--;
+  const issues = [];
+  if(a.health<50)issues.push('体重偏低');
+  if(a.stress>60)issues.push('应激反应明显');
+  if(a.mood<30)issues.push('行为刻板');
+  a.health = clamp(a.health+rand(5,10),0,100);
+  a.stress = clamp(a.stress-rand(3,8),0,100);
+  if(issues.length){
+    addLog(`🏥 ${a.name}体检发现：${issues.join('、')}。已进行护理治疗。`,'warn');
+  } else {
+    addLog(`🏥 ${a.name}体检一切正常！健康状况良好。`,'good');
+  }
+  renderAll();
+}
+
+function train(){
+  if(!G.selectedAnimal||G.actionsLeft<=0)return;
+  const a = G.selectedAnimal;
+  if(a.trainedToday)return;
+  G.money -= 150; a.trainedToday = true; G.actionsLeft--;
+  a.stress = clamp(a.stress-rand(5,10),0,100);
+  a.mood = clamp(a.mood+rand(4,8),0,100);
+  if(a.isRescue) a.daysInCare += 0; // training helps release readiness
+  const methods = ['目标棒训练','称重脱敏','笼门出入训练','医疗行为配合训练'];
+  addLog(`🎓 对${a.name}进行了${pick(methods)}，使用正向强化（食物奖励）`,'good');
+  renderAll();
+}
+
+function enrichMenu(){
+  if(!G.selectedAnimal||G.actionsLeft<=0)return;
+  let html = `<h3>🧩 为${G.selectedAnimal.name}选择丰容方案</h3>`;
+  html += `<p style="margin-bottom:12px">丰容是提高动物福利的核心手段——丰富环境、激发天性、减少刻板行为。</p>`;
+  html += '<div class="choices">';
+  for(const [cat,data] of Object.entries(ENRICHMENT_CATALOG)){
+    data.items.forEach(item=>{
+      const has = G.selectedAnimal.enrichments.includes(item.name);
+      html += `<div class="choice-btn" onclick="doEnrich('${item.name}',${item.cost},${item.mood},${item.stress})" ${has?'style="opacity:.4;pointer-events:none"':''}>
+        <div class="ctitle">[${cat}] ${item.name} ${has?'✅ 已有':''}</div>
+        <div class="ceffect">${item.desc} | 心情+${item.mood} 压力${item.stress} | 费用¥${item.cost}</div>
+      </div>`;
+    });
+  }
+  html += '</div>';
+  showModal('🧩 丰容方案', '', html, true);
+}
+
+function doEnrich(name,cost,mood,stress){
+  if(G.money<cost){addLog('💰 资金不足！','bad');closeModal();return;}
+  const a = G.selectedAnimal;
+  G.money -= cost; G.actionsLeft--; G.enrichmentsDone++;
+  a.mood = clamp(a.mood+mood,0,100);
+  a.stress = clamp(a.stress+stress,0,100);
+  a.enrichments.push(name); a.enrichedToday = true;
+  addLog(`🧩 为${a.name}实施了「${name}」丰容项目！`,'good');
+  closeModal(); renderAll();
+}
+
+function rescue(){
+  if(G.actionsLeft<=0)return;
+  const r = pick(RESCUE_ANIMALS);
+  showModal('🚑 野生动物救护', '',
+    `<p>${r.story}</p><p style="margin:8px 0">物种：${r.emoji} ${r.species} | 救护费用：¥${r.cost} | 难度：${'⭐'.repeat(r.difficulty)}</p>`,
+    false, [
+      {text:`接收救护 (¥${r.cost})`, action:()=>{
+        if(G.money<r.cost){addLog('💰 资金不足，无法救护','bad');closeModal();return;}
+        G.money -= r.cost; G.actionsLeft--; G.totalRescued++;
+        const newA = {
+          id:Date.now()+rand(1,999), name:r.species+'·'+pick(['小白','阿花','豆子','圆圆','小灰']),
+          species:r.species, emoji:r.emoji, health:rand(25,45), mood:rand(15,35), stress:rand(50,70),
+          hunger:rand(50,80), enrichments:[], fedToday:false, enrichedToday:false, trainedToday:false,
+          isRescue:true, rescueInfo:r.story, canRelease:false, daysInCare:0,
+          personalityTraits:[pick(['警觉','虚弱','胆小','坚强'])],
+        };
+        G.animals.push(newA);
+        addLog(`🚑 成功救护了${r.emoji}${newA.name}！「${r.story}」`,'good');
+        closeModal(); renderAll();
+      }},
+      {text:'暂时无力接收', action:()=>{addLog(`😔 因资源有限未能救护${r.species}`,'warn');closeModal();G.actionsLeft--;renderAll();}}
+    ]);
+}
+
+function release(){
+  if(!G.selectedAnimal||!G.selectedAnimal.isRescue||G.actionsLeft<=0)return;
+  const a = G.selectedAnimal;
+  if(!a.canRelease){
+    addLog(`⚠️ ${a.name}尚未达到放归标准（健康≥70，压力≤25，在院≥10天）`,'warn');
+    return;
+  }
+  showModal('🏡 野化放归评估', '',
+    `<p>${a.name}经过${a.daysInCare}天的精心救护和野化训练，现在状态良好。</p>
+     <p style="margin:8px 0">健康:${a.health} 心情:${a.mood} 压力:${a.stress}</p>
+     <p>红山理念：救护的最终目的是让动物回归自然。放归前需要进行"去人性化"处理，减少对人类的依赖。</p>`,
+    false, [
+      {text:'执行放归 (¥500)', action:()=>{
+        G.money -= 500; G.actionsLeft--; G.totalReleased++;
+        G.animals = G.animals.filter(x=>x.id!==a.id);
+        G.selectedAnimal = null; G.reputation += 10; G.education += 5;
+        addLog(`🏡🎉 ${a.name}成功放归自然！这是动物园最有意义的时刻。`,'good');
+        closeModal(); renderAll();
+      }},
+      {text:'再观察一段时间', action:()=>{closeModal();}}
+    ]);
+}
+
+function upgrade(){
+  if(!G.selectedAnimal||G.actionsLeft<=0||G.money<2000)return;
+  const a = G.selectedAnimal;
+  G.money -= 2000; G.actionsLeft--;
+  a.mood = clamp(a.mood+15,0,100); a.stress = clamp(a.stress-15,0,100); a.health = clamp(a.health+5,0,100);
+  const upgrades = ['模拟原生栖息地的沉浸式场馆','地暖+新风系统','扩大活动面积50%','自然地形改造（溪流+洞穴）'];
+  addLog(`🏗️ 为${a.name}完成了场馆升级：${pick(upgrades)}`,'good');
+  renderAll();
+}
+
+function acquire(){
+  if(G.actionsLeft<=0||G.money<3000)return;
+  const available = Object.keys(SPECIES_DATA).filter(s=>!G.animals.some(a=>a.species===s));
+  if(!available.length){addLog('目前没有可引进的新物种','warn');return;}
+  const sp = pick(available);
+  showModal('🛒 动物引进', '',
+    `<p>与兄弟动物园协商，可引进一只${SPECIES_DATA[sp].emoji} <b>${sp}</b>。</p>
+     <p style="margin:8px 0">${SPECIES_DATA[sp].facts}</p>`,
+    false, [
+      {text:`确认引进 (¥3000)`, action:()=>{
+        G.money -= 3000; G.actionsLeft--;
+        const newA = createAnimal(sp);
+        G.animals.push(newA);
+        addLog(`🛒 成功引进${newA.emoji}${newA.name}(${sp})！欢迎新朋友！`,'good');
+        closeModal(); renderAll();
+      }},
+      {text:'再考虑考虑', action:()=>{closeModal();}}
+    ]);
+}
+
+function educate(){
+  if(G.actionsLeft<=0||G.money<500)return;
+  G.money -= 500; G.actionsLeft--;
+  const events = ['举办了"认识本土野生动物"科普展','开展了"动物福利与我们"公众讲座',
+    '组织了夜观萤火虫自然教育活动','发布了动物行为观察直播','举办了儿童自然画作展'];
+  G.education += rand(5,12); G.reputation += rand(3,6); G.visitors += rand(5,15);
+  addLog(`📢 ${pick(events)}，公众反响热烈！`,'good');
+  renderAll();
+}
+
+function research(){
+  if(G.actionsLeft<=0||G.money<800)return;
+  G.money -= 800; G.actionsLeft--;
+  const topics = ['动物行为学观察','遗传多样性分析','丰容效果评估','野化训练方法论','本土物种种群调查'];
+  G.education += rand(8,15); G.reputation += rand(5,8);
+  addLog(`🔬 与高校合作开展「${pick(topics)}」研究项目`,'good');
+  renderAll();
+}
+
+// ========== 弹窗系统 ==========
+function showModal(title, desc, customHTML, isCustom, buttons){
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalDesc').innerHTML = desc;
+  const choices = document.getElementById('modalChoices');
+  if(isCustom){
+    document.getElementById('modal').innerHTML = customHTML;
+  } else {
+    choices.innerHTML = '';
+    if(buttons){
+      buttons.forEach(b=>{
+        const btn = document.createElement('div');
+        btn.className = 'choice-btn';
+        btn.innerHTML = `<div class="ctitle">${b.text}</div>`;
+        btn.onclick = b.action;
+        choices.appendChild(btn);
+      });
+    }
+  }
+  document.getElementById('modalOverlay').classList.add('show');
+}
+
+function closeModal(){
+  document.getElementById('modalOverlay').classList.remove('show');
+  // restore modal structure
+  document.getElementById('modal').innerHTML = `<h3 id="modalTitle"></h3><p id="modalDesc"></p><div class="choices" id="modalChoices"></div>`;
+}
+document.getElementById('modalOverlay').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal()});
+
+// ========== 随机事件 ==========
+function triggerRandomEvent(){
+  if(Math.random()>0.45)return; // 45%概率触发
+  const evt = pick(RANDOM_EVENTS);
+  showModal(evt.title, evt.desc, '', false,
+    evt.choices.map(c=>({
+      text: c.text + (c.effect.money?` (${c.effect.money>0?'+':''}¥${c.effect.money})`:''),
+      action:()=>{
+        // 检查是否有风险结果
+        if(c.riskBad && Math.random()<c.riskBad.prob){
+          applyEffect(c.riskBad.effect);
+          addLog(`⚠️ ${evt.title}：${c.riskBad.result}`,'bad');
+        } else {
+          applyEffect(c.effect);
+          addLog(`📌 ${evt.title}：${c.result}`,'info');
+        }
+        G.eventsHandled++;
+        closeModal(); renderAll();
+      }
+    }))
+  );
+}
+
+function applyEffect(eff){
+  if(eff.money) G.money += eff.money;
+  if(eff.reputation) G.reputation = clamp(G.reputation+eff.reputation,0,100);
+  if(eff.visitors) G.visitors = clamp(G.visitors+eff.visitors,0,999);
+  if(eff.education) G.education += eff.education;
+  if(eff.allMood) G.animals.forEach(a=>a.mood=clamp(a.mood+eff.allMood,0,100));
+  if(eff.allStress) G.animals.forEach(a=>a.stress=clamp(a.stress+eff.allStress,0,100));
+  if(eff.allHealth) G.animals.forEach(a=>a.health=clamp(a.health+eff.allHealth,0,100));
+}
+
+// ========== 天数推进 ==========
+function nextDay(){
+  G.day++; G.season = getSeason(G.day); G.year = getYear(G.day);
+  G.actionsLeft = 3 + (G.reputation>=60?1:0) + (G.reputation>=85?1:0);
+
+  const temp = getSeasonTemp(G.season);
+  const todayTemp = rand(temp[0],temp[1]);
+
+  G.animals.forEach(a=>{
+    const sp = SPECIES_DATA[a.species];
+    // 饥饿
+    a.hunger = clamp(a.hunger+rand(10,20),0,100);
+    if(a.hunger>70){a.health=clamp(a.health-rand(3,6),0,100);a.mood=clamp(a.mood-5,0,100);}
+    // 温度适应
+    if(sp && sp.needs && sp.needs.temp){
+      const [lo,hi] = sp.needs.temp;
+      if(todayTemp<lo||todayTemp>hi){a.stress=clamp(a.stress+rand(5,10),0,100);a.mood=clamp(a.mood-3,0,100);}
+    }
+    // 自然恢复
+    a.health = clamp(a.health+rand(0,2),0,100);
+    if(a.enrichments.length>=2) a.mood = clamp(a.mood+rand(1,3),0,100);
+    if(a.stress>0) a.stress = clamp(a.stress-rand(0,2),0,100);
+    // 高压力负面效果
+    if(a.stress>70){a.health=clamp(a.health-rand(2,5),0,100);a.mood=clamp(a.mood-rand(3,6),0,100);}
+    // 重置每日标记
+    a.fedToday = false; a.enrichedToday = false; a.trainedToday = false;
+    // 救护动物进度
+    if(a.isRescue){
+      a.daysInCare++;
+      if(a.health>=70 && a.stress<=25 && a.daysInCare>=10) a.canRelease = true;
+    }
+  });
+
+  // 收入：门票+文创
+  const dailyIncome = G.visitors * rand(8,15) + (G.reputation>50? rand(200,500):0);
+  G.money += dailyIncome;
+  // 日常支出
+  const dailyCost = G.animals.length * rand(50,100);
+  G.money -= dailyCost;
+
+  // 声誉影响客流
+  const avgWelfare = G.animals.length?Math.round(G.animals.reduce((s,a)=>s+(a.health+a.mood+(100-a.stress))/3,0)/G.animals.length):0;
+  if(avgWelfare>=70) G.visitors = clamp(G.visitors+rand(1,5),10,500);
+  else if(avgWelfare<40) G.visitors = clamp(G.visitors-rand(2,8),10,500);
+
+  // 动物死亡检测
+  G.animals = G.animals.filter(a=>{
+    if(a.health<=0){addLog(`💔 ${a.emoji}${a.name}因健康恶化离世了…愿它安息。`,'bad');G.reputation=clamp(G.reputation-5,0,100);return false;}
+    return true;
+  });
+  if(G.selectedAnimal && !G.animals.find(a=>a.id===G.selectedAnimal.id)) G.selectedAnimal=null;
+
+  addLog(`📅 第${G.year}年第${((G.day-1)%120)+1}天 | ${G.season} ${todayTemp}℃ | 收入¥${dailyIncome} 支出¥${dailyCost}`);
+
+  // 随机事件
+  triggerRandomEvent();
+  renderAll();
+
+  // 检查年度结算
+  if((G.day-1)%120===0 && G.day>1) yearSummary();
+}
+
+function yearSummary(){
+  const avgW = G.animals.length?Math.round(G.animals.reduce((s,a)=>s+(a.health+a.mood+(100-a.stress))/3,0)/G.animals.length):0;
+  let grade = '🌟'; let comment = '';
+  if(avgW>=80&&G.reputation>=70){grade='🏆 卓越';comment='你的动物园已成为行业标杆！红山精神在这里延续。';}
+  else if(avgW>=60&&G.reputation>=50){grade='⭐ 优秀';comment='动物福利和公众教育都做得不错，继续努力！';}
+  else if(avgW>=40){grade='👍 合格';comment='基本保障了动物福利，但还有提升空间。';}
+  else{grade='⚠️ 需改进';comment='动物们过得不太好，需要更多关注福利和丰容。';}
+
+  showModal(`📊 第${G.year-1}年 年度总结`, '',
+    `<p style="font-size:1.1em;margin-bottom:16px">评级：<b>${grade}</b></p>
+     <p>${comment}</p>
+     <div style="text-align:left;margin:16px 0;font-size:.88em;line-height:2">
+       <div>🦊 动物数量：${G.animals.length}</div>
+       <div>❤️ 平均福利：${avgW}</div>
+       <div>💰 资金余额：¥${G.money.toLocaleString()}</div>
+       <div>⭐ 社会声誉：${G.reputation}</div>
+       <div>👥 日均客流：${G.visitors}</div>
+       <div>🎓 教育指数：${G.education}</div>
+       <div>🚑 累计救护：${G.totalRescued} | 成功放归：${G.totalReleased}</div>
+       <div>🧩 丰容项目：${G.enrichmentsDone}</div>
+     </div>`, false,
+    [{text:'继续新的一年 🌸', action:()=>{closeModal();}}]
+  );
+}
+
+// ========== 启动 ==========
+function startGame(){
+  document.getElementById('startScreen').style.display='none';
+  document.getElementById('app').style.display='block';
+  initAnimals();
+  renderAll();
+}
+</script>
+</body>
+</html>
